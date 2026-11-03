@@ -49,9 +49,10 @@
     imu0_remove_gravitational_acceleration: false
 
     #dvl data
-    # Do NOT fuse race_docking_mission's apriltag_absolute_pose here while
-    # dock_fuser runs: dock_fuser uses this EKF as its odometry, and a
-    # tag-derived pose fed back into it counts the tag information twice.
+    # Do NOT fuse any tag-derived pose here (e.g. race_docking_mission's
+    # apriltag_absolute_pose) while race_auv_factorgraph runs: it uses this
+    # EKF as its odometry, and a tag pose fed back into it counts the tag
+    # information twice.
     twist0: nucleus_node/bottom_lock_velocity_common
     twist0_config: [false, false, false,
                     false, false, false,

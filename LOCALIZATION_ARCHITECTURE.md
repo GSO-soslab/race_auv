@@ -4,6 +4,8 @@ This document describes the localization architecture for the RACE AUV platform.
 
 Scope: the production localization pipeline — IMU, DVL, pressure, AprilTags, USBL — and how each sensor's data reaches both the high-rate controller and the dock-relative pose estimator.
 
+> **Status:** this is the original plan. The factor-graph node as built is `race_auv_factorgraph` (node `/race_auv/race_auv_factorgraph`); its actual topics, frames (`race_auv/odom_graph`) and the architecture around it are in [race_auv_factorgraph/docs/ROS_INTERFACE.md](race_auv_factorgraph/docs/ROS_INTERFACE.md), which supersedes the node outputs described below.
+
 > **Repository layout:** `race_auv_camera_pkg` and `race_auv_apriltag_cuda` now live in the `race_auv_perception` submodule; `race_auv_sim_pkg` lives in the `race_auv_sim` submodule (paths under `src/race_auv/race_auv_perception/...` and `src/race_auv/race_auv_sim/...`). Package references below use the submodule layout.
 
 ---

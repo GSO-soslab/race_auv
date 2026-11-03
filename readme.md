@@ -21,7 +21,9 @@ This is the configuration for the RACE AUV on the ROS2-MVP framework.
 
 - `race_auv_sim` (**submodule**): `race_auv_sim_pkg`.
 
-- `race_auv_factorgraph` (**submodule**): `race_auv_factorgraph` (node `dock_fuser`), the gtsam factor graph for the docking station pose. Design in [race_auv_factorgraph/docs/DOCK_FUSER_PIPELINE.md](race_auv_factorgraph/docs/DOCK_FUSER_PIPELINE.md).
+- `race_auv_factorgraph` (**submodule**): `race_auv_factorgraph` (node `/race_auv/race_auv_factorgraph`), the gtsam factor graph for the docking station pose and the drift-corrected AUV pose. Topics, frames and architecture in [race_auv_factorgraph/docs/ROS_INTERFACE.md](race_auv_factorgraph/docs/ROS_INTERFACE.md); design in [race_auv_factorgraph/docs/DOCK_FUSER_PIPELINE.md](race_auv_factorgraph/docs/DOCK_FUSER_PIPELINE.md).
+
+- `race_auv_msgs`: message definitions (`DockState`: the docking station estimate published by `race_auv_factorgraph`).
 
 <!-- See [LOCALIZATION_ARCHITECTURE.md](LOCALIZATION_ARCHITECTURE.md) for how the localization stack is put together. -->
 

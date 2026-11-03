@@ -12,8 +12,8 @@ def generate_launch_description():
     Like bringup_camera_perception.launch.py, with race_auv_camera_tag_factorgraph's
     detector instead of race_auv_camera_pkg's (both publish on
     /<camera>/apriltag_detection/..., so run one of the two), plus the
-    dock_fuser factor graph that turns the corners and the EKF odometry into
-    the station pose.
+    race_auv_factorgraph node that turns the corners and the EKF odometry
+    into the station pose and the drift-corrected AUV pose.
     """
     include_dir = os.path.join(
         get_package_share_directory('race_auv_bringup'), 'launch', 'include'
@@ -29,7 +29,7 @@ def generate_launch_description():
         # Give the camera drivers a few seconds to open the devices and
         # start publishing before the detectors subscribe.
         TimerAction(period=5.0, actions=[include('tag_factorgraph_detection.launch.py')]),
-        # The fuser last, once the detectors are up (their camera_info is
-        # latched, so it is received even if it was published earlier).
-        TimerAction(period=12.0, actions=[include('dock_fuser.launch.py')]),
+        # The factor graph last, once the detectors are up (their camera_info
+        # is latched, so it is received even if it was published earlier).
+        TimerAction(period=12.0, actions=[include('factorgraph.launch.py')]),
     ])

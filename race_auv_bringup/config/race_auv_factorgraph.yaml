@@ -1,0 +1,80 @@
+# race_auv_factorgraph parameters for the vehicle. Started by
+# launch/include/factorgraph.launch.py (via bringup_camera_tag_factorgraph.launch.py)
+# together with station_tags.yaml. The node runs as
+# /race_auv/race_auv_factorgraph; its topics, frames and the architecture are
+# in race_auv_factorgraph/docs/ROS_INTERFACE.md. Every estimator.* knob is
+# documented in race_auv_factorgraph/core/common/config.py.
+# (Simulation and tank-replay configs stay in race_auv_factorgraph/config/.)
+#
+# What is NOT here, because it has one source elsewhere:
+#  * tag IDs and sizes: station_tags.yaml (shared with the tag detector);
+#  * tag poses on the station and the camera's pose on the AUV: the station
+#    and AUV URDFs below;
+#  * the camera matrix: the tag detector's latched, rectified camera_info
+#    (/cam_front/apriltag_detection/camera_info), computed from the raw
+#    calibration in tag_factorgraph_detector.yaml. The node waits for it.
+/**/race_auv_factorgraph:
+  ros__parameters:
+    # ---- inputs
+    odom_topic: /race_auv/odometry/filtered
+    # DVL bottom-lock velocity, published only while the DVL has bottom lock.
+    # A silence = the EKF dead-reckons (drifts), then snaps back when the DVL
+    # returns; those odometry steps are de-weighted (estimator.dvl_*), and the
+    # node's 20 Hz pose does not follow them. "" disables it.
+    dvl_topic: /race_auv/nucleus_node/bottom_lock_velocity_common
+
+    # ---- frames
+    odom_frame: race_auv/odom               # the EKF's (robot_localization)
+    odom_graph_frame: race_auv/odom_graph   # the graph's drift-corrected odom frame
+    base_frame: race_auv/base_link
+    station_base_frame: race_station/base_link
+    dock_frame: race_station/dock_point
+    # The station's robot_state_publisher does not run on the AUV: publish
+    # station base_link -> dock_point and the tag frames here.
+    publish_station_frames: true
+
+    # ---- analysis and display topics (Foxglove 3D panel, offline tools):
+    # ~/auv_pose, ~/keyframe, ~/path, ~/ekf_path. The paths hold the last
+    # path_length keyframes and are re-published at path_rate (~250 kB each
+    # per message at 3000).
+    publish_debug: true
+    path_rate: 1.0
+    path_length: 3000
+
+    # ---- URDFs
+    auv_urdf_package: race_auv_description
+    auv_urdf_file: urdf/base.urdf
+    station_urdf_package: race_station_description
+    station_urdf_file: urdf/base.urdf
+
+    # ---- cameras
+    # Each keyframe_camera detector message (tags or not) is one keyframe,
+    # so its detector's publish_rate (5 Hz) is the keyframe rate. Every other
+    # enabled camera is attached: its detections with tags become factors on
+    # the latest keyframe (through the EKF motion since then) and never
+    # create keyframes (core/frontend/scheduler.py). Topics and frame follow
+    # from the name: /<cam>/apriltag_detection/tags, .../camera_info, frame
+    # race_auv/<cam>. Which tags each camera reports is set in
+    # tag_factorgraph_detector.yaml (camera_tag_ids).
+    camera_names: [cam_front, cam_down]
+    keyframe_camera: cam_front
+    cameras:
+      cam_down:
+        # Off until a tank run with cam_down detections (bottom tags 176/185)
+        # shows it helps: replay that bag with analyze_run and
+        # dock_fuser_overrides {cameras.cam_down.enabled: true} first.
+        enabled: false
+
+    estimator:
+      # DVL dropout handling (core/frontend/dvl_monitor.py). Extra odometry
+      # translation sigma: dvl_blind_speed * blind time per step, and
+      # dvl_blind_speed * silence length on the re-lock (snap) step.
+      dvl_timeout: 0.5          # s without a DVL message = bottom lock lost (DVL at 5 Hz)
+      dvl_blind_speed: 0.1      # m/s; tank: EKF snaps <= ~0.1 m/s * silence (11.2 s -> 1.05 m)
+      dvl_relock_margin: 0.3    # s after re-lock still counted as the snap
+      # Fixed-lag smoother: variables older than this are marginalized (§9).
+      smoother_lag: 30.0
+      # Attached camera (cam_down): dropped if more than this after its
+      # anchor keyframe (cam_front late or silent).
+      attach_max_dt: 0.5
+      sigma_px: 1.0
