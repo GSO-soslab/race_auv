@@ -9,11 +9,11 @@ from launch.launch_description_sources import PythonLaunchDescriptionSource
 def generate_launch_description():
     """Bring up the two cameras, the factor-graph tag detectors, and the factor graph.
 
-    Like bringup_camera_perception.launch.py, with race_auv_camera_tag_factorgraph's
-    detector instead of race_auv_camera_pkg's (both publish on
-    /<camera>/apriltag_detection/..., so run one of the two), plus the
-    race_auv_factorgraph node that turns the corners and the EKF odometry
+    The cameras (multi_camera.launch.py), one race_auv_camera_tag_factorgraph
+    detector per camera (publishing on /<camera>/apriltag_detection/...), and
+    the race_auv_factorgraph node that turns the corners and the EKF odometry
     into the station pose and the drift-corrected AUV pose.
+    Simulation counterpart: include/simulation/factorgraph_sim.launch.py.
     """
     include_dir = os.path.join(
         get_package_share_directory('race_auv_bringup'), 'launch', 'include'

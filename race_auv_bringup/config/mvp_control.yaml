@@ -6,7 +6,20 @@
     child_link_initial: cg_link
     world_link_initial: world_ned
     controller_no_setpoint_timeout: 1.0
+    # Restoring-force feed-forward: gravity at cg_link, buoyancy at cb_link (race_auv_description URDF,
+    # CB 5 cm above the CG); mvp_control turns them into net buoyancy = buoyancy - gravity and a
+    # pitch/roll restoring moment = |buoyancy| x 0.05 m x sin(angle).
+    # Both act through the thruster polynomial in race_auv_config/mvp_control_config/config.yaml, which
+    # overstates real T200 thrust (real / polynomial ~0.62 at 14 V, 0.69 at 15 V, 0.76 at 16 V, heave
+    # command ~0.2), so the values the controller needs depend on the battery voltage.
+    # Measured on 2026-12-03 (~/repos/race_system_id; thruster COMMANDS through the T200 curve at the
+    # power_monitor voltage, still windows and pitch/roll setpoint holds, PID and RL runs agree):
+    #   real: mass 33.5 kg, net buoyancy 10.5-11.3 N, restoring ~12.3 N m/rad (BG ~3.6 cm)
+    #   controller units at 15 V: net 15.2-16.4 N, restoring 17.8 N m/rad (14 V: 17-18 / 19.7; 16 V: 14-15 / 16.1)
+    # gravity = the real weight (33.5 kg x g); buoyancy -344.5 -> net 16 N, restoring 17.2 N m/rad,
+    # i.e. right at ~15 V (mid-battery). Was 332.559 / -350.559 (net 18 N, restoring 17.5) through 12-03.
+    # If the thruster polynomial is refitted to the T200 data, recompute these.
     use_restoring_effort: true
-    gravity: 332.559
-    buoyancy: -350.559
+    gravity: 328.523
+    buoyancy: -344.5
     total_force_cost_factor: 0.005

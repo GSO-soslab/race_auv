@@ -13,13 +13,13 @@
 #   apriltag_detection/detections3d   IPPE pose per tag
 #   apriltag_detection/camera_info    rectified intrinsics (latched)
 #   apriltag_detection/image/compressed  debug image, only if publish_image
-# Same topics as race_auv_camera_pkg's detector: run this or
-# bringup_camera_perception.launch.py, not both.
 #
-# The raw calibration below is the only camera calibration in the
+# The raw calibrations below are the only camera calibration in the
 # factor-graph pipeline: race_auv_factorgraph takes the rectified camera matrix from
-# the latched camera_info. For the underwater calibration below it is
-#   1600x1200, fx 1165.2372, fy 1164.9232, cx 801.9339, cy 679.6697
+# the latched camera_info. For the underwater calibrations below it is (1600x1200,
+# fisheye balance 0, rectify.py; check the detector's "Rectifier ready" log line)
+#   cam_front: fx 1164.6884, fy 1164.1332, cx 788.7758, cy 679.3834
+#   cam_down:  fx 1046.6948, fy 1045.8803, cx 753.0944, cy 639.9784
 
 # ---------------------------------------------------------------- all cameras
 /**:
@@ -51,8 +51,13 @@
     jpeg_quality: 80
 
 # ---------------------------------------------------------------- per camera
-# Raw (distorted) UNDERWATER fisheye calibration, from
-# config/camera/camera_parameters/stellar_cam.yaml.
+# Raw (distorted) UNDERWATER fisheye (equidistant) calibration, one per camera,
+# from the 2026-12-07 tank bags:
+# ~/repos/process_ros2bag/opencv_camera_calibration/dwe_stellar_hd_tank_cross_validation/
+#   camera_info/cam_1_front.yaml -> cam_front, camera_info/cam_2_down.yaml -> cam_down
+# (was one shared calibration, config/camera/camera_parameters/stellar_cam.yaml:
+#  fx 1262.74163, fy 1262.40141, cx 801.604094, cy 670.832446,
+#  distortion [-0.0011265, -0.1213276, 0.444942, -0.388063]).
 /cam_front/tag_detector:
   ros__parameters:
     image_topic: /race/stellar2/image/compressed   # stellar2 = cam_front (multi_camera.launch.py)
@@ -61,14 +66,15 @@
     # The docking camera: its detector image is the topside RViz's bottom view.
     # Costs one JPEG encode per detector frame (5 Hz) on the Jetson.
     publish_image: true
+    # cam_1_front.yaml: 80 frames, train RMS 1.466 px; held-out Nov 13 bags 0.225 / 0.316 px median
     intrinsics:
-      fx: 1262.74163
-      fy: 1262.40141
-      cx: 801.604094
-      cy: 670.832446
+      fx: 1262.535377984684
+      fy: 1261.9335455083917
+      cx: 790.6554294116995
+      cy: 670.6858037992578
       width: 1600
       height: 1200
-      distortion: [-0.0011265, -0.1213276, 0.444942, -0.388063]
+      distortion: [-0.011293130999040451, -0.037840321973703725, 0.2126968852375567, -0.14697546514200238]
       fisheye: true
 
 /cam_down/tag_detector:
@@ -84,12 +90,13 @@
     sync_to: /cam_front/apriltag_detection/tags
     sync_max_dt: 0.05
     publish_image: true
+    # cam_2_down.yaml: 80 frames, train RMS 0.590 px; cross-bag held-out median 0.16-0.24 px
     intrinsics:
-      fx: 1262.74163
-      fy: 1262.40141
-      cx: 801.604094
-      cy: 670.832446
+      fx: 1150.7399098812923
+      fy: 1149.8444493852999
+      cx: 762.1345778329165
+      cy: 635.0064468516379
       width: 1600
       height: 1200
-      distortion: [-0.0011265, -0.1213276, 0.444942, -0.388063]
+      distortion: [-0.0002203114498564593, -0.020934935140693486, 0.15265580038003151, -0.10998400258098259]
       fisheye: true

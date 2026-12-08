@@ -17,13 +17,19 @@
         <child link="nose_tip_link"/>
     </joint>
 
+    <!-- CG and CB as used by mvp_control (cg_link is the controlled point; the restoring-force
+         feed-forward puts gravity at cg_link and buoyancy at cb_link, see mvp_control.yaml).
+         Kept at the positions the vehicle ran with in the 2026-10-22 and 2026-12-03 tank tests.
+         Measured (~/repos/race_system_id, 12-03 hover + pitch/roll holds): CB on the CG in x and y
+         (within 1 mm), BG = 3.4-3.7 cm (not 5); CG physically ~0.65 m aft of the nose (x = +0.05 here).
+         mvp_control.yaml's gravity/buoyancy are chosen for this 5 cm BG. -->
     <link name="cb_link"/>
     <joint name="cb_joint" type="fixed">
         <origin xyz="0.0 0.0 0.05" rpy="0.0 0.0 0.0"/>
         <parent link="base_link"/>
         <child link="cb_link"/>
     </joint>
-    
+
     <link name="cg_link"/>
     <joint name="cg_joint" type="fixed">
         <origin xyz="0.0 0.0 0.0" rpy="3.1415926 0.0 0.0"/>
@@ -101,7 +107,14 @@
     <link name="cam_down"/>
     <joint name="cam_down_joint" type="fixed">
         <!-- <origin xyz="-0.3 0.0 0.01" rpy="0.0 0.0 1.571"/> -->
-        <origin xyz="-0.305 0.0 -0.128" rpy="0.0 3.1415 1.571"/>
+        <!-- The published cam_down image (/race/stellar1) is rotated 180 deg from upright: its top
+             faces AFT (image down = forward). This joint describes the image as published; if the
+             camera or driver is ever changed to publish it upright, set rpy back to "0.0 3.1415 1.571"
+             (and mirror cx, cy of the down-camera calibration). Was rpy="0.0 3.1415 1.571" (top forward),
+             180 deg off about the optical axis: found from the 2026-10-20 / 10-22 tank bags, where
+             tags 176/185 landed 177 deg rotated and 0.7-1.0 m off their station URDF poses; with
+             this mount they land within 1-5 cm, 4 deg. Same in world_of_stonefish race_auv.scn. -->
+        <origin xyz="-0.305 0.0 -0.128" rpy="0.0 3.1415 -1.571"/>
         <parent link="nose_tip_link"/>
         <child link="cam_down"/>
     </joint>
