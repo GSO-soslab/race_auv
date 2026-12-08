@@ -1,0 +1,89 @@
+# tag_detector_node parameters (race_auv_perception/race_auv_camera_tag_factorgraph)
+# for the Stonefish SIMULATION. The vehicle's version is
+# config/tag_factorgraph_detector.yaml; this file keeps the same structure and
+# differs only where the simulated cameras differ from the real ones:
+#   * raw images (Stonefish publishes no compressed variant),
+#   * the Stonefish topic names,
+#   * an ideal pinhole camera (no lens distortion),
+#   * 10 Hz camera frames instead of 15 Hz (sync tolerance below).
+#
+# Started by launch/include/simulation/factorgraph_sim.launch.py, one node per
+# camera, named tag_detector in the camera's namespace, with
+# config/station_tags.yaml (the tag list, shared with race_auv_factorgraph)
+# loaded first.
+#
+# Outputs of each node (in its namespace, e.g. /cam_front/...):
+#   apriltag_detection/tags           corners, canonical order (race_auv_factorgraph input)
+#   apriltag_detection/detections3d   IPPE pose per tag
+#   apriltag_detection/camera_info    rectified intrinsics (latched; race_auv_factorgraph reads it)
+#   apriltag_detection/image/compressed  debug image, only if publish_image
+#
+# Camera model. Both cameras are Stonefish `camera` sensors in
+# world_of_stonefish/vehicles/race_auv.scn: 1600x1200, horizontal FOV 82 deg,
+# 10 Hz, no distortion. A pinhole with that FOV has
+#   fx = fy = (1600 / 2) / tan(82 deg / 2) = 800 / tan(41 deg) = 920.2947 px
+# (square pixels, so fy = fx), with the principal point at the image centre
+# (800, 600). The rectifier then only crops the border pixels that the
+# remapping leaves invalid; the resulting matrix is published on camera_info.
+
+# ---------------------------------------------------------------- all cameras
+/**:
+  ros__parameters:
+    publish_rate: 5.0          # Hz = race_auv_factorgraph keyframe rate (as on the vehicle)
+    image_transport: raw       # Stonefish: sensor_msgs/Image only
+    # tag_ids / tag_sizes: station_tags.yaml. Each camera below picks the
+    # subset it reports with camera_tag_ids.
+
+    # apriltag3 (CPU). The vehicle uses quad_decimate 2.0; the simulation keeps
+    # 1.0 (full-resolution quad search), as the former simulation detector did,
+    # so the 4 cm tags are still found at range in the rendered images. The
+    # desktop running the simulation has the CPU for it.
+    threads: 4
+    quad_decimate: 1.0
+    refine_edges: true
+
+    # Image checks (tags.py), the vehicle's values.
+    min_edge_px: 10.0
+    min_side_px: 15.0
+    max_fit_rms_px: 1.5
+
+    jpeg_quality: 80
+
+# ---------------------------------------------------------------- per camera
+/cam_front/tag_detector:
+  ros__parameters:
+    image_topic: /race_auv/cam_front/stonefish/data/image_color
+    camera_frame: race_auv/cam_front
+    camera_tag_ids: [54, 146, 541, 558]   # the tags in the front camera's view (as on the vehicle)
+    publish_image: true
+    intrinsics:
+      fx: 920.2947
+      fy: 920.2947
+      cx: 800.0
+      cy: 600.0
+      width: 1600
+      height: 1200
+      distortion: [0.0, 0.0, 0.0, 0.0, 0.0]
+      fisheye: false
+
+/cam_down/tag_detector:
+  ros__parameters:
+    image_topic: /race_auv/cam_down/stonefish/data/image_color
+    camera_frame: race_auv/cam_down
+    camera_tag_ids: [176, 185]            # the tags under the AUV at the dock
+    # Synced to cam_front, as on the vehicle: for each cam_front detection,
+    # process the cam_down image nearest its stamp. The simulated cameras run
+    # at 10 Hz (frames 0.1 s apart), so the nearest image can be up to 0.05 s
+    # away; 0.06 s leaves room for stamp jitter. (Vehicle: 15 Hz, 0.05 s.)
+    sync_to: /cam_front/apriltag_detection/tags
+    sync_max_dt: 0.06
+    publish_image: true
+    intrinsics:
+      fx: 920.2947
+      fy: 920.2947
+      cx: 800.0
+      cy: 600.0
+      width: 1600
+      height: 1200
+      distortion: [0.0, 0.0, 0.0, 0.0, 0.0]
+      fisheye: false

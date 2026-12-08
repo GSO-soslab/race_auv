@@ -1,0 +1,68 @@
+# race_auv_factorgraph parameters for the Stonefish SIMULATION. The vehicle's
+# version is config/race_auv_factorgraph.yaml; this file keeps the same
+# structure and differs only where the simulation differs (DVL topic).
+# Started by launch/include/simulation/factorgraph_sim.launch.py together with
+# config/station_tags.yaml (loaded first). The node runs as
+# /race_auv/race_auv_factorgraph; its topics, frames and the architecture are
+# in race_auv_factorgraph/docs/ROS_INTERFACE.md. Every estimator.* knob is
+# documented in race_auv_factorgraph/core/common/config.py.
+#
+# What is NOT here, because it has one source elsewhere (as on the vehicle):
+#  * tag IDs and sizes: station_tags.yaml (shared with the tag detector);
+#  * tag poses on the station and the camera's pose on the AUV: the station
+#    and AUV URDFs below;
+#  * the camera matrix: the tag detector's latched, rectified camera_info
+#    (/cam_front/apriltag_detection/camera_info), computed from the pinhole
+#    model in config/simulation/tag_factorgraph_detector.yaml.
+/**/race_auv_factorgraph:
+  ros__parameters:
+    # ---- inputs
+    odom_topic: /race_auv/odometry/filtered
+    # DVL velocity from world_of_stonefish's dvl_driver (config/sim_params.yaml).
+    # The simulated DVL publishes every measurement (5 Hz) and never loses
+    # bottom lock, so the dropout handling stays idle in simulation; the topic
+    # is set so the inputs match the vehicle's.
+    dvl_topic: /race_auv/dvl/twist
+
+    # ---- frames
+    odom_frame: race_auv/odom
+    odom_graph_frame: race_auv/odom_graph
+    base_frame: race_auv/base_link
+    station_base_frame: race_station/base_link
+    dock_frame: race_station/dock_point
+    # The station's robot_state_publisher is not part of the simulation
+    # bringup: publish station base_link -> dock_point and the tag frames here.
+    publish_station_frames: true
+
+    # ---- analysis and display topics (Foxglove 3D panel, offline tools)
+    publish_debug: true
+    path_rate: 1.0
+    path_length: 3000
+
+    # ---- URDFs
+    auv_urdf_package: race_auv_description
+    auv_urdf_file: urdf/base.urdf
+    station_urdf_package: race_station_description
+    station_urdf_file: urdf/base.urdf
+
+    # ---- cameras (as on the vehicle)
+    # Each cam_front detector message (tags or not) is one keyframe, so its
+    # detector's publish_rate (5 Hz) is the keyframe rate. cam_down is
+    # attached when enabled: its detections become factors on the latest
+    # keyframe and never create keyframes.
+    camera_names: [cam_front, cam_down]
+    keyframe_camera: cam_front
+    cameras:
+      cam_down:
+        # Off, as on the vehicle. The simulation is a safe place to try it:
+        # set true here (its detector already runs).
+        enabled: false
+
+    estimator:
+      # DVL dropout handling, the vehicle's values (idle in simulation, see dvl_topic).
+      dvl_timeout: 0.5
+      dvl_blind_speed: 0.1
+      dvl_relock_margin: 0.3
+      smoother_lag: 30.0
+      attach_max_dt: 0.5
+      sigma_px: 1.0

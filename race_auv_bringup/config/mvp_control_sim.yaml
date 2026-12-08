@@ -6,3 +6,10 @@
     child_link_initial: cg_link
     world_link_initial: world_ned
     controller_no_setpoint_timeout: 100.0
+    # Restoring-force feed-forward in physical units: the Stonefish vehicle
+    # (world_of_stonefish/vehicles/race_auv.scn) is 33.5 kg with +1.085 kg net buoyancy, BG 5 cm
+    # (same as the URDF cg_link / cb_link). The vehicle's mvp_control.yaml uses fitted
+    # controller-unit values instead (its thruster polynomial overstates the real T200 thrust).
+    use_restoring_effort: true
+    gravity: 328.523
+    buoyancy: -339.163

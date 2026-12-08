@@ -67,15 +67,25 @@ def generate_launch_description():
         launch_arguments = {'arg_robot_name': arg_robot_name}.items()  
     )
 
-    # apriltag pipeline (per-camera detectors + multi-camera fuser).
-    # All topics, namespaces, and intrinsics live in
-    # race_auv_bringup/config/simulation/apriltag.yaml; no arguments needed.
-    apriltag_pipeline = IncludeLaunchDescription(
+    # Docking perception: the factor-graph tag detectors and race_auv_factorgraph,
+    # as on the vehicle (bringup_camera_tag_factorgraph.launch.py). Outputs the
+    # AUV pose in race_auv/odom_graph and the station (~/dock_state, TF); see
+    # race_auv_factorgraph/docs/ROS_INTERFACE.md. Configs in config/simulation/.
+    factorgraph = IncludeLaunchDescription(
         PythonLaunchDescriptionSource([
             os.path.join(get_package_share_directory(robot_bringup),
                          'launch', 'include', 'simulation',
-                         'apriltag_sim.launch.py')
+                         'factorgraph_sim.launch.py')
         ]),
+    )
+
+    # Foxglove (ws://localhost:8765), the display for the factor graph:
+    # race_auv_factorgraph/docs/ROS_INTERFACE.md section 7 has the layout.
+    foxglove = Node(
+        package='foxglove_bridge',
+        executable='foxglove_bridge',
+        name='foxglove_bridge',
+        output='screen',
     )
 
     # ground-truth docking-station pose in auv base_link
@@ -114,7 +124,8 @@ def generate_launch_description():
         joy,
         # mvp_c2_top,
         # mvp_c2_vehicle,
-        apriltag_pipeline,
+        factorgraph,
+        foxglove,
         # ground_truth_pose,
         # station_simulation,
         rviz,

@@ -1,38 +1,98 @@
+# Simulation gains: control_modes copied from config.yaml (vehicle, tuned in the tank on
+# 2026-10-22) so sim and vehicle start from the same controller; thruster_ids keeps the
+# sim's own polynomial (fitted to the Stonefish T200 model, ~/repos/race_system_id).
+# Controller: tau = p*e + i*int(e) + d*de/dt - v*dx/dt (mimo_pid.cpp): with d = 0 a PIV.
 control_modes:
   idle: false
 
   flight:
-    u:      {p: 30.0,   i: 1.5,   d: 0.0, v: 5.0,   pid_max: 50, pid_min: -50}
-    v:      {p: 5.0 ,  i: 0.2,   d: 0.0, v: 5.0,  pid_max: 15, pid_min: -15}
-    z:      {p: 15.0,   i: 1.0 ,  d: 0.0, v: 5.0,  pid_max: 30, pid_min: -30}
-    roll:   {p: 2.0,   i: 0.1,  d: 0.0, v: 5.0,  pid_max: 10, pid_min: -10}
-    pitch:  {p: 5.0,   i: 1.0,  d: 0.0, v: 5.0,  pid_max: 20, pid_min: -20}
-    yaw:    {p: 4.0,   i: 0.2,   d: 0.0, v: 5.0,  pid_max: 15, pid_min: -15}
+    # roll is minimal, surge is fast, slight pitch.
+    v:     {p: 5.0 ,  i: 0.2,   d: 0.0, v: 5.0,  pid_max: 15, pid_min: -15}
+    pitch:    {p: 5.0,   i: 1.0,  d: 0.0, v: 5.0,  pid_max: 20, pid_min: -20}
+    yaw:      {p: 4.0,   i: 0.2,   d: 0.0, v: 5.0,  pid_max: 15, pid_min: -15}
+    z:        {p: 15.0,   i: 1.0 ,  d: 0.0, v: 5.0,  pid_max: 30, pid_min: -30}
+    roll:     {p: 2.0,   i: 0.1,  d: 0.0, v: 5.0,  pid_max: 10, pid_min: -10}
+    u:    {p: 30.0,   i: 1.5,   d: 0.0, v: 5.0,   pid_max: 50, pid_min: -50}
 
 
   teleop:
-    u:      {p: 30.0,   i: 1.5,   d: 0.0, v: 5.0,   pid_max: 50, pid_min: -50}
-    v:      {p: 5.0 ,  i: 0.2,   d: 0.0, v: 5.0,  pid_max: 15, pid_min: -15}
-    z:      {p: 15.0,   i: 1.0 ,  d: 0.0, v: 5.0,  pid_max: 30, pid_min: -30}
-    roll:   {p: 2.0,   i: 0.1,  d: 0.0, v: 5.0,  pid_max: 5, pid_min: -5}
-    pitch:  {p: 5.0,   i: 1.0,  d: 0.0, v: 5.0,  pid_max: 20, pid_min: -20}
-    yaw:    {p: 4.0,   i: 0.2,   d: 0.0, v: 5.0,  pid_max: 15, pid_min: -15}
+    # Optimised for the Stonefish vehicle (2026-12-02), NOT the tank vehicle (config.yaml).
+    #
+    # Plant, identified open loop in Stonefish (body wrench about the CG through the 6x6
+    # thruster matrix, ground-truth odometry; m a = tau - d1 v - d2|v|v [- K sin(angle)]).
+    # m includes added mass, and the 0.1 s rotor lag and thrust loss with inflow are folded in:
+    #   axis   m [kg | kg m2]  d1     d2      K [N m/rad]  note
+    #   z      87.8            67.9   142.7   -            bias -11.0 N = net buoyancy (scn 10.64)
+    #   yaw    8.47            19.0   8.3     -            bias 0.19 N m: propeller reaction torque
+    #   pitch  7.5             10.1   -       17.4         K = W*BG = 328.5 N * 0.05 m (16.4)
+    #   roll   1.69            1.37   -       16.8
+    #   u      107.5           22.9   25.0    -
+    #   v      89.9            33.0   246.9   -
+    #
+    # pid_max / pid_min = what the thrusters can deliver on that axis alone, with the sim's
+    # (= vehicle's) thruster limits below and buoyancy cancelled (LP over the thruster matrix).
+    # mimo_pid.cpp freezes the integral only when p+i+v reaches pid_max/min, so a limit above
+    # what the thrusters deliver lets the integral wind up while the thrusters are saturated.
+    #   z: +16 N down / -37 N up (NED, +z down); heave_bow (+-10 N) is the bottleneck.
+    #   pitch: +10.4 nose up / -4.5 N m nose down (NED, + nose up).
+    #   yaw +-5.8 N m and v +-7.4 N: limited by sway_stern (+-15 N).
+    #   roll +-2 N m: only the stern heave pair (0.103 m arm) rolls the vehicle.
+    #
+    # Thruster slew: delta_limit (1 N per thruster per 10 Hz step, below) is a bound in the
+    # allocation QP, so each axis's effort can only change at 10 N/s / max_k|B^-1[k, axis]|:
+    #   u 17.4 N/s, v 5.0 N/s, z 26.7 N/s, roll 2.1 N m/s, pitch 7.4 N m/s, yaw 3.85 N m/s.
+    # Yaw: 0 -> 5.8 N m takes 1.5 s and a reversal 3 s, so the torque lags the command and
+    # a stiff yaw loop overshoots (p 70 gave 27-43 % on 30 deg steps in the simulation).
+    # This, not the gains, bounds the yaw response; only a larger delta_limit or sway_stern
+    # limit would make yaw faster.
+    #
+    # Gains: differential evolution on an offline model of this loop (10 Hz discrete PIV,
+    # conditional integral, slew above, rotor lag, measurement delay: 0.1 s z, 0.05 s
+    # attitude, 0.15 s u/v at the 5 Hz DVL rate, sensor noise), minimising ITAE + overshoot
+    # above 3 % + thrust chatter over steps (z 0.5 / 1.5 m, yaw 15 / 90 deg, u 0.3 m/s,
+    # v 0.1 m/s) and disturbance steps (z 2 N, yaw 0.5 N m, pitch 2 N m, roll 0.5 N m,
+    # u 15 N, v 4 N), each with the inertia and damping off by +-30 %. The model reproduces
+    # the simulation's closed-loop steps (depth rise 7.2 / 4.0 s vs 7.4 / 4.1 s measured).
+    # Model prediction (nominal):
+    #   z 0.5 m: rise 2.9 s, 5 % overshoot, settled (2 cm) 7.7 s; 1.5 m: 7.1 s, 1 %, 9.8 s
+    #   yaw 15 deg: rise 1.9 s, 10 %; 90 deg: rise 4.6 s, 3 %
+    #   u 0.3 m/s: rise 1.5 s, 4 %; v 0.1 m/s: rise 2.2 s, 2 %
+    # Roll: p = 0 is the optimum, the hydrostatic stiffness (17 N m/rad) dwarfs anything
+    # +-2 N m adds; i removes a roll bias, v adds damping.
+    # Scripts, data and results: ~/repos/race_system_id, scripts/control and README section 3
+    # (ident_open_loop.py, fit_plant.py, tune_piv.py, step_test.py, diagnose_yaw_step.py).
+    u:        {p: 137.0,  i: 39.0,  d: 0.0, v: 1.7,   pid_max: 34.0, pid_min: -34.0}
+    v:        {p: 59.0,   i: 33.0,  d: 0.0, v: 2.7,   pid_max: 7.4,  pid_min: -7.4}
+    z:        {p: 133.0,  i: 13.4,  d: 0.0, v: 103.0, pid_max: 16.0, pid_min: -37.0}
+    roll:     {p: 0.0,    i: 7.7,   d: 0.0, v: 1.7,   pid_max: 2.0,  pid_min: -2.0}
+    pitch:    {p: 15.3,   i: 15.7,  d: 0.0, v: 7.1,   pid_max: 10.4, pid_min: -4.5}
+    yaw:      {p: 37.0,   i: 3.1,   d: 0.0, v: 38.0,  pid_max: 5.8,  pid_min: -5.8}
+    # Vehicle gains (config.yaml, tank 2026-10-22), for comparison:
+    # u {50, 0.5, v 5, +-20}  v {50, 0.5, v 5, +-20}  z {70, 5, v 80, +-50}
+    # roll {2, 0.1, v 5, +-10}  pitch {5, 1, v 25, +-50}  yaw {30, 1, v 25, +-25}
 
   teleop_twist:
-    v:      {p: 10.0 ,  i: 0.2,   d: 0.0, v: 5.0,  pid_max: 15, pid_min: -15}
-    u:      {p: 30.0,   i: 1.5,   d: 0.0, v: 5.0,   pid_max: 50, pid_min: -50}
-    w:      {p: 100.0 ,  i: 5.0,   d: 0.0, v: 0.0,  pid_max: 30, pid_min: -30}
-    q:      {p: 100.0 ,  i: 5.0,   d: 0.0, v: 0.0,  pid_max: 15, pid_min: -15}
-    r:      {p: 100.0 ,  i: 5.0,   d: 0.0, v: 0.0,  pid_max: 15, pid_min: -15}
+
+    # u:    {p: 30.0,   i: 1.5,   d: 0.0, v: 5.0,   pid_max: 50, pid_min: -50}
+    # v:    {p: 10.0 ,  i: 0.2,   d: 0.0, v: 5.0,  pid_max: 15, pid_min: -15}
+    # w:    {p: 100.0 ,  i: 5.0,   d: 0.0, v: 0.0,  pid_max: 30, pid_min: -30}
+    # q:    {p: 100.0 ,  i: 5.0,   d: 0.0, v: 0.0,  pid_max: 15, pid_min: -15}
+    # r:    {p: 100.0 ,  i: 5.0,   d: 0.0, v: 0.0,  pid_max: 15, pid_min: -15}
+
+    u:    {p: 30.0,   i: 1.5,   d: 0.0, v: 5.0,   pid_max: 50, pid_min: -50}
+    v:    {p: 10.0 ,  i: 0.2,   d: 0.0, v: 5.0,  pid_max: 15, pid_min: -15}
+    w:    {p: 250.0 ,  i: 100.0,   d: 0.0, v: 0.0,  pid_max: 50, pid_min: -50}
+    q:    {p: 30.0 ,  i: 5.0,   d: 0.0, v: 0.0,  pid_max: 15, pid_min: -15} # pitch rate
+    r:    {p: 50.0 ,  i: 5.0,   d: 0.0, v: 5.0,  pid_max: 15, pid_min: -15} # yaw rate
 
 thruster_ids:
   sway_stern:
     control_tf: sway_stern_thruster_link
     command_topic: control/thruster/sway_stern
     force_topic: control/force/sway_stern20
-    limits: [-10.0, 10.0] #[min, max]
+    limits: [-15.0, 15.0] #[min, max]  # as config.yaml (vehicle)
     delta_limit: 1.0
-    polynomials: [0.0, 20.2169, 10.0265, 92.5762, -3.4585, -73.7285]
+    polynomials: [0.0, 9.4115, 5.7641, 55.9277, 0.0, -20.3095] # T200 @16V FD model in race_auv.scn (force N vs cmd)
 
   heave_bow:
     control_tf: heave_bow_thruster_link
@@ -40,7 +100,7 @@ thruster_ids:
     force_topic: control/force/heave_bow
     limits: [-10.0, 10.0] #[min, max]
     delta_limit: 1.0
-    polynomials: [0.0, 20.2169, 10.0265, 92.5762, -3.4585, -73.7285]
+    polynomials: [0.0, 9.4115, 5.7641, 55.9277, 0.0, -20.3095] # T200 @16V FD model in race_auv.scn (force N vs cmd)
 
   heave_stern_port:
     control_tf: heave_stern_port_thruster_link
@@ -48,7 +108,7 @@ thruster_ids:
     force_topic: control/force/heave_stern_port
     limits: [-13.0, 13.0] #[min, max]
     delta_limit: 1.0
-    polynomials: [0.0, 20.2169, 10.0265, 92.5762, -3.4585, -73.7285]
+    polynomials: [0.0, 9.4115, 5.7641, 55.9277, 0.0, -20.3095] # T200 @16V FD model in race_auv.scn (force N vs cmd)
 
   heave_stern_stbd:
     control_tf: heave_stern_stbd_thruster_link
@@ -56,7 +116,7 @@ thruster_ids:
     force_topic: control/force/heave_stern_stbd
     limits: [-13.0, 13.0] #[min, max]
     delta_limit: 1.0
-    polynomials: [0.0, 20.2169, 10.0265, 92.5762, -3.4585, -73.7285]
+    polynomials: [0.0, 9.4115, 5.7641, 55.9277, 0.0, -20.3095] # T200 @16V FD model in race_auv.scn (force N vs cmd)
 
   surge_port:
     control_tf: surge_port_thruster_link
@@ -64,7 +124,7 @@ thruster_ids:
     force_topic: control/force/surge_port
     limits: [-20.0, 20.0] #[min, max]
     delta_limit: 1.0
-    polynomials: [0.0, 20.2169, 10.0265, 92.5762, -3.4585, -73.7285]
+    polynomials: [0.0, 9.4115, 5.7641, 55.9277, 0.0, -20.3095] # T200 @16V FD model in race_auv.scn (force N vs cmd)
 
   surge_stbd:
     control_tf: surge_stbd_thruster_link
@@ -72,4 +132,4 @@ thruster_ids:
     force_topic: control/force/surge_stbd
     limits: [-20.0, 20.0] #[min, max]
     delta_limit: 1.0
-    polynomials: [0.0, 20.2169, 10.0265, 92.5762, -3.4585, -73.7285]
+    polynomials: [0.0, 9.4115, 5.7641, 55.9277, 0.0, -20.3095] # T200 @16V FD model in race_auv.scn (force N vs cmd)

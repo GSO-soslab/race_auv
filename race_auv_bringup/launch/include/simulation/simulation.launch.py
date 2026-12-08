@@ -83,7 +83,7 @@ def generate_launch_description():
             remappings=[
                 ('depth', 'depth/odometry')
             ],
-            parameters=[
+            parameters=[stonefish_driver_param_file,
                 {'frame_id': robot_name + '/world'}]
         ),
 

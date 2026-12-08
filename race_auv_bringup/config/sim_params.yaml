@@ -24,6 +24,10 @@
       dvl_out: /race_auv/dvl/twist
       dvl_alt_out: /race_auv/dvl/altitude
 
+/race_auv/pressure_sensor_node:
+    ros__parameters:
+      fluid_density: 998.0   # keep equal to /stonefish_simulator density
+
 /race_auv/modem_driver_node:
     ros__parameters:
       modem_received_topic: /race_auv/stonefish/acomms/received_data
@@ -33,7 +37,7 @@
 
 /stonefish_simulator:
     ros__parameters:
-      density: "1023.0"
+      density: "998.0"   # fresh water, matches the tank the buoyancy was identified in
       jerlov: "0.2"
       temperature: "15.0"
       wave_height: "0.0"
