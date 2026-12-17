@@ -40,10 +40,10 @@ control_modes:
     r:    {p: 50.0 ,  i: 5.0,   d: 0.0, v: 5.0,  pid_max: 15, pid_min: -15} # yaw rate
 
 thruster_ids:
-  sway_stern:
-    control_tf: sway_stern_thruster_link
-    command_topic: control/thruster/sway_stern
-    force_topic: control/force/sway_stern20
+  sway_bow:
+    control_tf: sway_bow_thruster_link
+    command_topic: control/thruster/sway_bow
+    force_topic: control/force/sway_bow
     limits: [-15.0, 15.0] #[min, max]
     delta_limit: 1.0
     # xyz_flag: [0.0, 0.0, 0.0]

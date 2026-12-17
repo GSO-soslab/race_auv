@@ -118,7 +118,7 @@ Visualization Manager:
         Value: false
       race_auv/surge_stbd_thruster_link:
         Value: false
-      race_auv/sway_stern_thruster_link:
+      race_auv/sway_bow_thruster_link:
         Value: false
       race_station/dock_point:
         Value: true

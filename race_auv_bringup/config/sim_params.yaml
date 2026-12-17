@@ -11,7 +11,7 @@
     ros__parameters:
       thruster_pub_topic: /race_auv/stonefish/thruster_command
       thruster_length: 6
-      thruster_sub_topics: [/race_auv/control/thruster/sway_stern, 
+      thruster_sub_topics: [/race_auv/control/thruster/sway_bow, 
                           /race_auv/control/thruster/heave_bow, 
                           /race_auv/control/thruster/heave_stern_port, 
                           /race_auv/control/thruster/heave_stern_stbd,
