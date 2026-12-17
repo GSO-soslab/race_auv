@@ -30,11 +30,11 @@
             # 
             voltage_ratio: 0.090082
             #
-            current_ratio: 0.092147
+            current_ratio: 0.0909
             #
-            current_offset: 2.5
+            current_offset: 2.437
             #
-            current_scale: 0.066
+            current_scale: 0.05
             #
             voltage_warn: 15.0
 
